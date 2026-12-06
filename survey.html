@@ -729,6 +729,7 @@
     })
 </script>
 <script defer src="/assets/analytics.js"></script>
+<script src="/assets/api-config.js"></script>
 </head>
 
 <body>
@@ -1263,6 +1264,14 @@
         <div class="cf-turnstile" data-sitekey="0x4AAAAAACl4rs-G2afDAzBg" data-theme="light" style="margin-bottom:16px;display:flex;justify-content:center;"></div>
         <button type="submit" class="btn-submit" id="submit-btn">送出問卷</button>
         <p class="submit-note">感謝你的寶貴意見，我會認真對待每一個回饋</p>
+        <div id="survey-fallback" role="alert" hidden style="margin-top:16px;padding:16px;border:1px solid #DADCE0;border-radius:12px;background:#F8F9FA;text-align:center;font-size:0.9rem;">
+          <p style="margin:0 0 12px;color:#5F6368;">問卷暫時無法送出（你的填答已自動保存在這台裝置上）。也可以改用 LINE 或 WhatsApp 直接告訴我你的想法。</p>
+          <div style="display:flex;justify-content:center;gap:16px;margin-bottom:12px;">
+            <figure style="margin:0;font-size:0.78rem;color:#9AA0A6;"><img src="/assets/qr-line.jpg" alt="LINE QR Code" loading="lazy" width="96" height="96" style="border-radius:8px;display:block;margin:0 auto 4px;"><figcaption>LINE</figcaption></figure>
+            <figure style="margin:0;font-size:0.78rem;color:#9AA0A6;"><img src="/assets/qr-whatsapp.jpg" alt="WhatsApp QR Code" loading="lazy" width="96" height="96" style="border-radius:8px;display:block;margin:0 auto 4px;"><figcaption>WhatsApp</figcaption></figure>
+          </div>
+          <a href="/contact.html" style="color:#1A73E8;font-weight:600;">查看所有聯絡方式</a>
+        </div>
       </div>
 
     </form>
@@ -1470,24 +1479,26 @@
         data.submittedAt = new Date().toISOString();
         data.refUrl = window.location.href;
 
-        var WEBHOOK_URL = 'https://jacky97s-n8n.zeabur.app/webhook/gbp-seo-survey';
+        var fallbackEl = document.getElementById('survey-fallback');
+        fallbackEl.hidden = true;
 
-        fetch(WEBHOOK_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data)
-        }).then(function (res) {
-          if (!res.ok) throw new Error(res.status);
+        /* API 位址統一設定於 /assets/api-config.js（window.GBP_API）；問卷沒有國家欄位，不送 country */
+        window.GBP_API.post('survey', data).then(function () {
           form.style.display = 'none';
           document.querySelector('.survey-hero').classList.add('hidden');
           successEl.classList.add('show');
           window.scrollTo({ top: 0, behavior: 'smooth' });
           try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
-        }).catch(function () {
+        }).catch(function (err) {
           btn.disabled = false;
           btn.textContent = '送出問卷';
           if (window.turnstile) turnstile.reset();
-          alert('送出時發生錯誤，請稍後再試。');
+          if (window.GBP_API.isTurnstileError(err)) {
+            alert('人機驗證失敗，請重新完成驗證後再送出。');
+            return;
+          }
+          /* 網路錯誤、非 2xx、或 API 尚未設定：顯示替代聯絡方式（草稿仍保留在 localStorage） */
+          fallbackEl.hidden = false;
         });
       });
 

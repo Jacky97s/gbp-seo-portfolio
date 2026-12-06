@@ -1344,6 +1344,47 @@
       color: var(--text-secondary);
     }
 
+    /* 送出失敗時的替代聯絡方式 */
+    .form-fallback {
+      margin-top: 16px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    .form-fallback[hidden] {
+      display: none;
+    }
+
+    .form-fallback p {
+      margin-bottom: 12px;
+      color: var(--text-secondary);
+    }
+
+    .form-fallback-qr {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .form-fallback-qr figure {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .form-fallback-qr img {
+      width: 96px;
+      height: 96px;
+      border-radius: 8px;
+      display: block;
+      margin: 0 auto 4px;
+    }
+
     .form-fields.hidden {
       display: none;
     }
@@ -1763,6 +1804,7 @@
     })
 </script>
 <script defer src="/assets/analytics.js"></script>
+<script src="/assets/api-config.js"></script>
 </head>
 
 <body>
@@ -2096,6 +2138,14 @@
                 </div>
                 <div class="cf-turnstile" data-sitekey="0x4AAAAAACl4rs-G2afDAzBg" data-theme="light"></div>
                 <button type="submit" class="btn btn-primary form-submit" data-i18n="form.submit">免費獲取健檢報告</button>
+                <div class="form-fallback" id="form-fallback" role="alert" hidden>
+                  <p data-i18n="form.fallbackText">表單暫時無法送出，請改用 LINE 或 WhatsApp 聯絡我，我會盡快回覆。</p>
+                  <div class="form-fallback-qr">
+                    <figure><img src="/assets/qr-line.jpg" alt="LINE QR Code" loading="lazy" width="96" height="96"><figcaption>LINE</figcaption></figure>
+                    <figure><img src="/assets/qr-whatsapp.jpg" alt="WhatsApp QR Code" loading="lazy" width="96" height="96"><figcaption>WhatsApp</figcaption></figure>
+                  </div>
+                  <a href="/contact.html" class="btn btn-outline" data-i18n="form.fallbackCta">查看所有聯絡方式</a>
+                </div>
               </div>
               <div class="form-success" id="form-success">
                 <div class="form-success-icon">
@@ -2160,6 +2210,14 @@
           </div>
           <div class="cf-turnstile" id="wl-turnstile" data-sitekey="0x4AAAAAACl4rs-G2afDAzBg" data-theme="light"></div>
           <button type="submit" class="btn btn-primary form-submit" data-i18n="waitlist.submit">送出申請</button>
+          <div class="form-fallback" id="waitlist-fallback" role="alert" hidden>
+            <p data-i18n="form.fallbackText">表單暫時無法送出，請改用 LINE 或 WhatsApp 聯絡我，我會盡快回覆。</p>
+            <div class="form-fallback-qr">
+              <figure><img src="/assets/qr-line.jpg" alt="LINE QR Code" loading="lazy" width="96" height="96"><figcaption>LINE</figcaption></figure>
+              <figure><img src="/assets/qr-whatsapp.jpg" alt="WhatsApp QR Code" loading="lazy" width="96" height="96"><figcaption>WhatsApp</figcaption></figure>
+            </div>
+            <a href="/contact.html" class="btn btn-outline" data-i18n="form.fallbackCta">查看所有聯絡方式</a>
+          </div>
         </div>
         <div class="form-success" id="waitlist-success">
           <div class="form-success-icon">
@@ -2279,6 +2337,9 @@
       'form.successDesc': '我會在 2-3 個工作天內寄送初步分析結果到你的信箱。',
       'form.error': '送出時發生錯誤，請稍後再試或直接聯繫我。',
       'form.turnstileError': '請先完成人機驗證',
+      'form.turnstileRetry': '人機驗證失敗，請重新完成驗證後再送出。',
+      'form.fallbackText': '表單暫時無法送出，請改用 LINE 或 WhatsApp 聯絡我，我會盡快回覆。',
+      'form.fallbackCta': '查看所有聯絡方式',
       'footer.services': '服務方案',
       'footer.faq': '常見問題',
       'footer.cta': '免費健檢',
@@ -2417,17 +2478,16 @@
           utmMedium: utmMedium,
           utmCampaign: utmCampaign,
           refUrl: window.location.href,
-          submittedAt: new Date().toISOString()
+          submittedAt: new Date().toISOString(),
+          /* 商家所在地區（表單既有下拉選單的值，例如 tw / my） */
+          country: document.getElementById('country').value
         };
 
-        var N8N_WEBHOOK_URL = 'https://jacky97s-n8n.zeabur.app/webhook/gbp-seo-form';
+        var fallback = document.getElementById('form-fallback');
+        fallback.hidden = true;
 
-        fetch(N8N_WEBHOOK_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data)
-        }).then(function (res) {
-          if (!res.ok) throw new Error(res.status);
+        /* API 位址統一設定於 /assets/api-config.js（window.GBP_API） */
+        window.GBP_API.post('lead', data).then(function () {
           form.reset();
           document.getElementById('place-id').value = '';
           document.getElementById('place-name').value = '';
@@ -2435,11 +2495,16 @@
           if (window.turnstile) turnstile.reset();
           fields.classList.add('hidden');
           success.classList.add('show');
-        }).catch(function () {
+        }).catch(function (err) {
           btn.disabled = false;
           btn.textContent = t('form.submit');
           if (window.turnstile) turnstile.reset();
-          alert(t('form.error'));
+          if (window.GBP_API.isTurnstileError(err)) {
+            alert(t('form.turnstileRetry'));
+            return;
+          }
+          /* 網路錯誤、非 2xx、或 API 尚未設定：顯示替代聯絡方式 */
+          fallback.hidden = false;
         });
       });
 
@@ -2481,6 +2546,7 @@
         /* Reset if already submitted */
         wlFields.classList.remove('hidden');
         wlSuccess.classList.remove('show');
+        document.getElementById('waitlist-fallback').hidden = true;
       }
 
       document.getElementById('waitlist-open').addEventListener('click', openWaitlist);
@@ -2520,15 +2586,14 @@
           utmMedium: utmMedium,
           utmCampaign: utmCampaign,
           refUrl: window.location.href,
-          submittedAt: new Date().toISOString()
+          submittedAt: new Date().toISOString(),
+          country: document.getElementById('wl-country').value
         };
 
-        fetch('https://jacky97s-n8n.zeabur.app/webhook/gbp-seo-waitlist', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data)
-        }).then(function (res) {
-          if (!res.ok) throw new Error(res.status);
+        var wlFallback = document.getElementById('waitlist-fallback');
+        wlFallback.hidden = true;
+
+        window.GBP_API.post('waitlist', data).then(function () {
           wlForm.reset();
           document.getElementById('wl-place-id').value = '';
           document.getElementById('wl-place-name').value = '';
@@ -2536,11 +2601,15 @@
           if (window.turnstile) turnstile.reset('#wl-turnstile');
           wlFields.classList.add('hidden');
           wlSuccess.classList.add('show');
-        }).catch(function () {
+        }).catch(function (err) {
           btn.disabled = false;
           btn.textContent = t('waitlist.submit');
           if (window.turnstile) turnstile.reset('#wl-turnstile');
-          alert(t('form.error'));
+          if (window.GBP_API.isTurnstileError(err)) {
+            alert(t('form.turnstileRetry'));
+            return;
+          }
+          wlFallback.hidden = false;
         });
       });
 

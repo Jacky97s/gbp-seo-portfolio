@@ -3,6 +3,9 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # 只改到表單 API 原始碼時不重新部署網站（API 本來就不會被放進 Pages，見下方 Stage site）
+    paths-ignore:
+      - 'gbp-seo-api/**'
 
 permissions:
   contents: read
@@ -28,9 +31,41 @@ jobs:
         run: node scripts/build-projects.js
       - name: Build index.html
         run: python3 build.py
+      # 只把網站內容放進 _site/，避免把表單 API 原始碼、設定檔、內部工具公開到 Pages
+      - name: Stage site (exclude API source, tooling, dotfiles)
+        run: |
+          rm -rf _site && mkdir _site
+          tar \
+            --exclude='./_site' \
+            --exclude='./gbp-seo-api' \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='.claude' \
+            --exclude='node_modules' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='*.key.json' \
+            --exclude='*-sa-key*.json' \
+            --exclude='credentials*.json' \
+            --exclude='./.gitignore' \
+            --exclude='./.mcp.json' \
+            --exclude='./docs' \
+            --exclude='./scripts' \
+            --exclude='./build.py' \
+            --exclude='./template.html' \
+            --exclude='*.bak' \
+            -cf - . | tar -xf - -C _site
+      - name: Verify staged site
+        run: |
+          test -f _site/index.html
+          test -f _site/assets/api-config.js
+          leaked=$(find _site \( -path '_site/gbp-seo-api' -o -name '.git' -o -name '.github' -o -name '.claude' \
+            -o -name 'node_modules' -o -name '.env' -o -name '.env.*' -o -name 'template.html' -o -name 'build.py' \) -print)
+          if [ -n "$leaked" ]; then echo "Refusing to deploy, unexpected paths in _site:"; echo "$leaked"; exit 1; fi
+          echo "Staged files: $(find _site -type f | wc -l)"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

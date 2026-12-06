@@ -1,0 +1,19 @@
+{
+  "name": "gbp-seo-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GBP SEO 網站表單 API（取代已失效的 n8n webhook）— Cloud Run functions 第 2 代",
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "functions-framework --target=gbpSeoApi --port=${PORT:-8080}",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@google-cloud/functions-framework": "^5.0.5",
+    "google-auth-library": "^11.3.4"
+  }
+}

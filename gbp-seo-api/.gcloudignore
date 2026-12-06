@@ -1,0 +1,9 @@
+.git
+.gitignore
+.github/
+node_modules/
+test/
+deploy/
+.env
+.env.*
+*.md

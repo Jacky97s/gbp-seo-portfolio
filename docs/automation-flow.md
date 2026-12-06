@@ -135,7 +135,7 @@ sequenceDiagram
 | 項目 | 狀態 | 說明 |
 |------|------|------|
 | Landing Page 表單 | 已完成 | 3+1 精簡表單 |
-| n8n Webhook 接收 | 待設定 | `N8N_WEBHOOK_URL` 尚未配置 |
+| 表單接收（原 n8n Webhook） | 改寫中 | n8n 已失效，改由 GCP Cloud Run functions 表單 API 接收（前端設定見 `assets/api-config.js`）；實際上線的 n8n 只做 Turnstile 驗證 → 寫入 Google Sheets → 寄確認信，下表 Phase 3 以後從未上線 |
 | 確認信模板 | 待製作 | — |
 | Claude Code GBP 分析 Skill | 待製作 | 四大面向分析邏輯 |
 | Claude Code GBP 分析 Agent | 待製作 | 串接 Skill 的自動化 Agent |

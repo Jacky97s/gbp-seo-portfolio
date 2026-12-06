@@ -1,0 +1,72 @@
+# 範本：尚未接上真實 GCP 專案與 Workload Identity Federation，也還沒有任何 repo 使用它。
+# 用法：之後把本 API 放進獨立的 private repo 時，複製到 .github/workflows/deploy.yml，
+#       並在 repo 的 Actions variables（不是 secrets，這些都不是秘密）設定：
+#         GCP_PROJECT_ID、GCP_WIF_PROVIDER（projects/<num>/locations/global/workloadIdentityPools/<pool>/providers/<provider>）、
+#         GCP_DEPLOYER_SA、GCP_RUNTIME_SA
+# 不使用、也不要建立 service account JSON key。
+name: Deploy gbp-seo-api
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # WIF 需要
+
+concurrency:
+  group: deploy-gbp-seo-api
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Write non-secret env file
+        run: |
+          cat > env.deploy.yaml <<YAML
+          ALLOWED_ORIGINS: "${{ vars.ALLOWED_ORIGINS }}"
+          TURNSTILE_ALLOWED_HOSTNAMES: "${{ vars.TURNSTILE_ALLOWED_HOSTNAMES }}"
+          LEADS_SPREADSHEET_ID: "${{ vars.LEADS_SPREADSHEET_ID }}"
+          LEADS_SHEET_NAME: "客戶名單"
+          WAITLIST_SPREADSHEET_ID: "${{ vars.WAITLIST_SPREADSHEET_ID }}"
+          WAITLIST_SHEET_NAME: "等待名單"
+          SURVEY_SPREADSHEET_ID: "${{ vars.SURVEY_SPREADSHEET_ID }}"
+          SURVEY_SHEET_NAME: "問卷調查"
+          MAIL_ENABLED: "${{ vars.MAIL_ENABLED }}"
+          MAIL_FROM: "${{ vars.MAIL_FROM }}"
+          LOG_IP_SALT: "${{ vars.LOG_IP_SALT }}"
+          SITE_URL: "${{ vars.SITE_URL }}"
+          YAML
+      - name: Deploy (Cloud Run functions gen2, asia-east1, min-instances 0)
+        run: |
+          gcloud functions deploy gbp-seo-api \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --gen2 --region=asia-east1 --runtime=nodejs22 \
+            --source=. --entry-point=gbpSeoApi --trigger-http --allow-unauthenticated \
+            --service-account="${{ vars.GCP_RUNTIME_SA }}" \
+            --min-instances=0 --max-instances=2 --concurrency=20 --cpu=1 --memory=256Mi --timeout=30s \
+            --env-vars-file=env.deploy.yaml \
+            --set-secrets="TURNSTILE_SECRET_KEY=TURNSTILE_SECRET_KEY:latest,GMAIL_OAUTH_CLIENT_ID=GMAIL_OAUTH_CLIENT_ID:latest,GMAIL_OAUTH_CLIENT_SECRET=GMAIL_OAUTH_CLIENT_SECRET:latest,GMAIL_OAUTH_REFRESH_TOKEN=GMAIL_OAUTH_REFRESH_TOKEN:latest" \
+            --quiet

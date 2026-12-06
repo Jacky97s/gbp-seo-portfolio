@@ -7,7 +7,7 @@ Google 商家檔案 (GBP) SEO 分析服務的作品集網站。透過四大面�
 ## 功能
 
 - **單頁作品集** — 動態載入分析報告卡片，含 SVG 分數環與標籤分類
-- **CTA 表單** — 串接 Google Apps Script，收集潛在客戶需求
+- **CTA 表單** — 免費健檢、等候名單、問卷三支表單送到 GCP Cloud Run functions 表單 API（取代已失效的 n8n），API 位址統一設定於 `assets/api-config.js`
 - **FAQ 區塊** — 結構化常見問題，優化 AIO / GEO 搜尋呈現
 - **SEO 完整配置** — Open Graph、JSON-LD Schema、sitemap、robots.txt
 - **GitHub Pages 自動部署** — push to `main` 即上線
@@ -30,6 +30,19 @@ Google 商家檔案 (GBP) SEO 分析服務的作品集網站。透過四大面�
 └── .github/workflows/
     └── deploy.yml             # GitHub Pages 部署
 ```
+
+## 表單 API
+
+三支表單（`template.html` 的免費健檢 CTA 與等候名單、`survey.html` 的問卷）都透過 `assets/api-config.js` 的 `window.GBP_API.post()` 送出：
+
+- `API_BASE` 為空字串時（尚未部署），表單不會送出請求，直接顯示 LINE／WhatsApp 替代聯絡方式。
+- 部署 API 後，把 `API_BASE` 改成 Cloud Run functions 網址即可；三支表單共用這一個設定。
+- 送出失敗（網路錯誤、非 2xx）顯示替代聯絡方式；回 403「人機驗證失敗」時重置 Turnstile 並提示重新驗證。
+- 免費健檢與等候名單的 payload 會附上 `country`（表單既有「商家所在地區」下拉選單的值）；問卷沒有國家欄位。
+- API 原始碼在 `gbp-seo-api/`（Cloud Run functions，細節見該目錄的 README）。**尚未部署**，所以前端 `assets/api-config.js` 的 `API_BASE` 仍是空字串。
+- Pages 部署只上傳建置後組出的 `_site/`，不包含 `gbp-seo-api/`、`.github/`、`.claude/`、`docs/`、`scripts/`、`template.html`、`build.py`、`.env*` 等（見 `.github/workflows/deploy.yml`）。
+
+`index.html` 由 `build.py` 從 `template.html` 產生，請改 template 後執行 `python3 build.py`。
 
 ## 本地開發
 

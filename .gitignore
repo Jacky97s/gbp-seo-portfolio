@@ -6,3 +6,17 @@ index.html
 .env
 .gstack/
 assets/og-image-generator.html.bak
+
+# 表單 API（gbp-seo-api/）：本機相依與秘密不可提交
+gbp-seo-api/node_modules/
+gbp-seo-api/.env
+gbp-seo-api/.env.*
+!gbp-seo-api/.env.example
+gbp-seo-api/deploy/env.*.yaml
+!gbp-seo-api/deploy/env.example.yaml
+gbp-seo-api/**/*.key.json
+gbp-seo-api/**/*-sa-key*.json
+gbp-seo-api/**/credentials*.json
+
+# Pages 建置暫存目錄
+_site/
